@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance Tracker</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --text-muted: #aaaaaa;
+            --accent: #2196f3;
+            --up-color: #4caf50;
+            --down-color: #f44336;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+        }
+
+        header {
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin: 0 0 8px 0;
+        }
+
+        p {
+            color: var(--text-muted);
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .api-key-box {
+            margin-bottom: 16px;
+        }
+
+        .api-key-box label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .api-key-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .api-key-row input {
+            flex: 1;
+        }
+
+        .api-key-row button {
+            background: #333;
+            padding: 0 14px;
+            font-size: 13px;
+        }
+
+        .api-key-status {
+            font-size: 12px;
+            margin-top: 6px;
+            color: var(--text-muted);
+        }
+
+        .api-key-status.ok { color: var(--up-color); }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        input {
+            flex: 1;
+            background: var(--card-bg);
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            color: var(--text-color);
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0 20px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ticker-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #2d2d2d;
+            display: none;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .company-name {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .symbol {
+            color: var(--text-muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+
+        .price-box {
+            text-align: right;
+        }
+
+        .price {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .change {
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .change.up { color: var(--up-color); }
+        .change.down { color: var(--down-color); }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            border-top: 1px solid #333;
+            padding-top: 16px;
+        }
+
+        .meta-item span {
+            display: block;
+        }
+
+        .meta-label {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-bottom: 2px;
+        }
+
+        .meta-value {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .error-msg {
+            color: var(--down-color);
+            text-align: center;
+            font-size: 14px;
+            display: none;
+            margin-bottom: 16px;
+        }
+
+        .loading-msg {
+            color: var(--text-muted);
+            text-align: center;
+            font-size: 14px;
+            display: none;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>Market Watch</h1>
+        <p>Live data via your Google Finance render proxy</p>
+    </header>
+
+    <div class="api-key-box">
+        <label for="proxyUrlInput">Proxy base URL</label>
+        <div class="api-key-row">
+            <input type="text" id="proxyUrlInput" placeholder="https://gfinance-proxy.onrender.com">
+            <button id="saveKeyBtn">Save</button>
+        </div>
+        <div id="apiKeyStatus" class="api-key-status">
+            No proxy saved yet. Paste the Render URL from your deployed gfinance-proxy service.
+        </div>
+    </div>
+
+    <div class="search-box">
+        <input type="text" id="tickerInput" placeholder="e.g., AAPL:NASDAQ, GOOGL:NASDAQ" value="AAPL:NASDAQ">
+        <button id="fetchBtn">Fetch</button>
+    </div>
+
+    <div id="loadingBox" class="loading-msg">Fetching quote...</div>
+    <div id="errorBox" class="error-msg"></div>
+
+    <div id="tickerCard" class="ticker-card">
+        <div class="card-header">
+            <div>
+                <div id="compName" class="company-name">--</div>
+                <div id="compSymbol" class="symbol">--</div>
+            </div>
+            <div class="price-box">
+                <div id="stockPrice" class="price">--</div>
+                <div id="stockChange" class="change">--</div>
+            </div>
+        </div>
+        <div class="meta-grid">
+            <div class="meta-item">
+                <span class="meta-label">52-Week Range</span>
+                <span id="metaRange" class="meta-value">--</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Volume</span>
+                <span id="metaVolume" class="meta-value">--</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data source: a self-hosted gfinance-proxy service (Puppeteer-rendered scrape of
+    // Google Finance quote pages — see the gfinance-proxy project for the server code).
+    // Google Finance is a client-rendered SPA, so this can't be reached by a plain CORS
+    // proxy; it needs an actual headless-browser render step, which is why this app talks
+    // to your own deployed proxy rather than google.com directly.
+
+    const apiKeyInput = document.getElementById('proxyUrlInput');
+    const saveKeyBtn = document.getElementById('saveKeyBtn');
+    const apiKeyStatus = document.getElementById('apiKeyStatus');
+    const fetchBtn = document.getElementById('fetchBtn');
+    const tickerInput = document.getElementById('tickerInput');
+    const card = document.getElementById('tickerCard');
+    const errorBox = document.getElementById('errorBox');
+    const loadingBox = document.getElementById('loadingBox');
+
+    function getProxyUrl() {
+        return localStorage.getItem('gfinance_proxy_url') || '';
+    }
+
+    function refreshKeyStatus() {
+        const url = getProxyUrl();
+        if (url) {
+            apiKeyStatus.textContent = `Using proxy: ${url}`;
+            apiKeyStatus.classList.add('ok');
+            apiKeyInput.value = url;
+        } else {
+            apiKeyStatus.textContent = 'No proxy saved yet. Paste the Render URL from your deployed gfinance-proxy service.';
+            apiKeyStatus.classList.remove('ok');
+        }
+    }
+
+    saveKeyBtn.addEventListener('click', () => {
+        const val = apiKeyInput.value.trim().replace(/\/+$/, '');
+        if (!val) return;
+        localStorage.setItem('gfinance_proxy_url', val);
+        refreshKeyStatus();
+    });
+
+    fetchBtn.addEventListener('click', fetchStockData);
+    tickerInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') fetchStockData();
+    });
+    apiKeyInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') saveKeyBtn.click();
+    });
+
+    function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.style.display = 'block';
+        card.style.display = 'none';
+    }
+
+    async function fetchStockData() {
+        const rawQuery = tickerInput.value.trim();
+        const proxyBase = getProxyUrl();
+
+        if (!rawQuery) return;
+
+        card.style.display = 'none';
+        errorBox.style.display = 'none';
+
+        if (!proxyBase) {
+            showError('Add your gfinance-proxy URL above before fetching.');
+            return;
+        }
+
+        // Google Finance's own symbol format: TICKER:EXCHANGE (e.g. AAPL:NASDAQ),
+        // or TICKER-USD for crypto.
+        const symbol = rawQuery;
+
+        loadingBox.style.display = 'block';
+        fetchBtn.disabled = true;
+
+        try {
+            const url = `${proxyBase}/quote/${encodeURIComponent(symbol)}`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || `HTTP ${response.status}`);
+            }
+
+            // The proxy returns best-effort parsed fields. Any of these can be null
+            // if the label-matching in server.js didn't find something on the page —
+            // check raw_text in the network response if that happens.
+            const priceStr = data.price_guess; // e.g. "$372.02"
+            const pctStr = data.percent_change_guess; // e.g. "+3.48%"
+
+            if (!priceStr) {
+                throw new Error('Proxy could not find a price on the page (check raw_text in the response for debugging).');
+            }
+
+            const currentPrice = parseFloat(priceStr.replace(/[^0-9.\-]/g, ''));
+            const percentChange = pctStr ? parseFloat(pctStr.replace(/[^0-9.\-]/g, '')) : null;
+            const openStr = data.stats?.['Open'];
+            const openPrice = openStr ? parseFloat(openStr.replace(/[^0-9.\-]/g, '')) : null;
+            const priceChange = (openPrice !== null && !isNaN(openPrice))
+                ? currentPrice - openPrice
+                : null;
+
+            document.getElementById('compName').textContent = data.name_guess || symbol;
+            document.getElementById('compSymbol').textContent = symbol;
+            document.getElementById('stockPrice').textContent = priceStr;
+
+            const changeEl = document.getElementById('stockChange');
+            if (percentChange !== null && !isNaN(percentChange)) {
+                const sign = percentChange >= 0 ? '+' : '';
+                changeEl.textContent = priceChange !== null
+                    ? `${sign}${priceChange.toFixed(2)} (${pctStr})`
+                    : pctStr;
+                changeEl.className = percentChange >= 0 ? 'change up' : 'change down';
+            } else {
+                changeEl.textContent = 'N/A';
+                changeEl.className = 'change';
+            }
+
+            const low52 = data.stats?.['52-wk low'];
+            const high52 = data.stats?.['52-wk high'];
+            document.getElementById('metaRange').textContent =
+                (low52 && high52) ? `${low52} – ${high52}` : 'N/A';
+
+            document.getElementById('metaVolume').textContent = data.stats?.['Volume'] || 'N/A';
+
+            card.style.display = 'block';
+        } catch (error) {
+            showError(`Failed to fetch "${rawQuery}": ${error.message}`);
+            console.error(error);
+        } finally {
+            loadingBox.style.display = 'none';
+            fetchBtn.disabled = false;
+        }
+    }
+
+    refreshKeyStatus();
+    // Only auto-load if a proxy URL is already saved — otherwise wait for the user.
+    window.addEventListener('load', () => {
+        if (getProxyUrl()) fetchStockData();
+    });
+</script>
+</body>
+</html>
